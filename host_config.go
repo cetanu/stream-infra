@@ -1,7 +1,6 @@
 package main
 
 import (
-	_ "embed"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -50,12 +49,13 @@ type ddnsRecord struct {
 }
 
 type stateRepository struct {
-	URL          string `json:"url"`
-	Branch       string `json:"branch"`
-	Root         string `json:"root"`
-	PillarRoot   string `json:"pillarRoot"`
-	State        string `json:"state"`
-	RepositoryID int64  `json:"repositoryId"`
+	URL          string   `json:"url"`
+	Branch       string   `json:"branch"`
+	Root         string   `json:"root"`
+	PillarRoot   string   `json:"pillarRoot"`
+	State        string   `json:"state"`
+	States       []string `json:"states,omitempty"`
+	RepositoryID int64    `json:"repositoryId"`
 }
 
 type saltMinionConfig struct {
@@ -70,36 +70,6 @@ type saltMinionConfig struct {
 	GPGKeyDir         string                                        `yaml:"gpg_keydir"`
 	GPGMustSucceed    bool                                          `yaml:"gpg_decrypt_must_succeed"`
 }
-
-//go:embed host/deployment-webhook.py
-var deploymentWebhook string
-
-//go:embed host/deployment-webhook.service
-var deploymentWebhookService string
-
-//go:embed host/deployment-reconcile.path
-var deploymentReconcilePath string
-
-//go:embed host/deployment-reconcile.service
-var deploymentReconcileService string
-
-//go:embed host/reconcile-deployments.sh
-var reconcileDeployments string
-
-//go:embed host/import-salt-gpg-key.sh
-var importSaltGPGKey string
-
-//go:embed host/caddy.service
-var caddyService string
-
-//go:embed host/update-ddns.sh
-var updateDDNSScript string
-
-//go:embed host/update-ddns.service
-var updateDDNSService string
-
-//go:embed host/update-ddns.timer
-var updateDDNSTimer string
 
 func buildHostCloudConfig(rootCfg, srvCfg *config.Config) (pulumi.StringOutput, error) {
 	deployment, err := loadDeploymentConfig(srvCfg)
@@ -132,7 +102,7 @@ func buildHostCloudConfig(rootCfg, srvCfg *config.Config) (pulumi.StringOutput, 
 					{"root": repository.PillarRoot},
 				},
 			})
-			states = append(states, repository.State)
+			states = append(states, repository.States...)
 		}
 
 		listenerJSON, err := json.Marshal(webhookConfig{
@@ -199,41 +169,24 @@ func buildHostCloudConfig(rootCfg, srvCfg *config.Config) (pulumi.StringOutput, 
 				"salt-minion",
 			},
 			WriteFiles: []writeFile{
-				{Path: "/usr/local/libexec/deployment-webhook", Content: deploymentWebhook, Permissions: "0755"},
-				{Path: "/usr/local/libexec/reconcile-deployments", Content: reconcileDeployments, Permissions: "0755"},
-				{Path: "/usr/local/libexec/import-salt-gpg-key", Content: importSaltGPGKey, Permissions: "0755"},
-				{Path: "/usr/local/libexec/update-ddns", Content: updateDDNSScript, Permissions: "0755"},
-				{Path: "/etc/deployment-webhook.json", Content: string(listenerJSON) + "\n", Permissions: "0600"},
+				// Shared host services owns the programs and units. Pulumi only
+				// writes their per-host configuration during bootstrap.
+				{Path: "/etc/deployment-webhook.json", Content: string(listenerJSON) + "\n", Permissions: "0640"},
 				{Path: "/etc/default/update-ddns", Content: ddnsEnvironment, Permissions: "0600"},
 				{Path: "/run/deployment-gpg-private-key.asc", Content: gpgPrivateKey, Permissions: "0600"},
 				{Path: "/etc/salt/minion.d/deployment.conf", Content: saltConfig, Permissions: "0644"},
 				{Path: "/etc/salt/roots/top.sls", Content: string(topBytes), Permissions: "0644"},
 				{Path: "/etc/caddy/Caddyfile", Content: caddyConfig, Permissions: "0644"},
-				{Path: "/etc/caddy/apps/empty.caddy", Content: "# Application routes are managed by Salt.\n", Permissions: "0644"},
-				{Path: "/etc/systemd/system/deployment-webhook.service", Content: deploymentWebhookService, Permissions: "0644"},
-				{Path: "/etc/systemd/system/deployment-reconcile.path", Content: deploymentReconcilePath, Permissions: "0644"},
-				{Path: "/etc/systemd/system/deployment-reconcile.service", Content: deploymentReconcileService, Permissions: "0644"},
-				{Path: "/etc/systemd/system/caddy.service", Content: caddyService, Permissions: "0644"},
-				{Path: "/etc/systemd/system/update-ddns.service", Content: updateDDNSService, Permissions: "0644"},
-				{Path: "/etc/systemd/system/update-ddns.timer", Content: updateDDNSTimer, Permissions: "0644"},
 			},
 			RunCommands: []string{
 				"set -eu",
-				"id deployment-webhook >/dev/null 2>&1 || useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin deployment-webhook",
-				"id caddy >/dev/null 2>&1 || useradd --system --home-dir /var/lib/caddy --create-home --shell /usr/sbin/nologin caddy",
-				"chown deployment-webhook:deployment-webhook /etc/deployment-webhook.json",
-				"/usr/local/libexec/import-salt-gpg-key",
+				"install -d -o root -g root -m 0700 /etc/salt/gpgkeys",
+				"gpg --batch --homedir /etc/salt/gpgkeys --import /run/deployment-gpg-private-key.asc",
+				"gpg --batch --homedir /etc/salt/gpgkeys --with-colons --list-secret-keys | grep -q '^sec:'",
+				"rm -f /run/deployment-gpg-private-key.asc",
 				"if command -v ufw >/dev/null 2>&1; then ufw --force disable; fi",
-				"install -d -o deployment-webhook -g deployment-webhook -m 0750 /var/lib/deployment-reconciler",
-				"install -d -o root -g root -m 0755 /etc/caddy/apps",
-				"curl -fsSL --retry 3 'https://caddyserver.com/api/download?os=linux&arch=amd64' -o /usr/local/bin/caddy",
-				"chmod 0755 /usr/local/bin/caddy",
 				"systemctl disable --now salt-minion.service || true",
-				"systemctl daemon-reload",
-				"systemctl enable --now update-ddns.timer",
-				"systemctl start update-ddns.service",
-				"systemctl enable --now caddy.service deployment-webhook.service deployment-reconcile.path",
-				"install -o deployment-webhook -g deployment-webhook -m 0640 /dev/null /var/lib/deployment-reconciler/pending",
+				"salt-call --local --retcode-passthrough state.apply",
 			},
 		}
 
@@ -254,7 +207,9 @@ func loadDeploymentConfig(cfg *config.Config) (deploymentConfig, error) {
 		return deploymentConfig{}, fmt.Errorf("'stateRepositories' must contain at least one repository")
 	}
 	seenStates := make(map[string]bool, len(repositories))
+	seenTopStates := make(map[string]bool, len(repositories))
 	seenRepositoryIDs := make(map[int64]bool, len(repositories))
+	sharedServicesConfigured := false
 	for index := range repositories {
 		repository := &repositories[index]
 		repository.URL = strings.TrimSpace(repository.URL)
@@ -262,6 +217,9 @@ func loadDeploymentConfig(cfg *config.Config) (deploymentConfig, error) {
 		repository.Root = valueOrDefault(repository.Root, "salt")
 		repository.PillarRoot = valueOrDefault(repository.PillarRoot, "pillar")
 		repository.State = strings.TrimSpace(repository.State)
+		if len(repository.States) == 0 {
+			repository.States = []string{repository.State}
+		}
 		if repository.URL == "" || !validGitRef(repository.Branch) ||
 			strings.HasPrefix(repository.Root, "/") || strings.Contains(repository.Root, "..") || !validGitRef(repository.Root) ||
 			strings.HasPrefix(repository.PillarRoot, "/") || strings.Contains(repository.PillarRoot, "..") || !validGitRef(repository.PillarRoot) ||
@@ -269,8 +227,18 @@ func loadDeploymentConfig(cfg *config.Config) (deploymentConfig, error) {
 			seenStates[repository.State] || seenRepositoryIDs[repository.RepositoryID] {
 			return deploymentConfig{}, fmt.Errorf("state repository %d is invalid or duplicates a state/repository ID", index)
 		}
+		for _, state := range repository.States {
+			if !validGitRef(state) || seenTopStates[state] {
+				return deploymentConfig{}, fmt.Errorf("state repository %d contains an invalid or duplicate top-file state %q", index, state)
+			}
+			seenTopStates[state] = true
+		}
 		seenStates[repository.State] = true
 		seenRepositoryIDs[repository.RepositoryID] = true
+		sharedServicesConfigured = sharedServicesConfigured || repository.State == "host-services"
+	}
+	if !sharedServicesConfigured {
+		return deploymentConfig{}, fmt.Errorf("'stateRepositories' must include the shared host-services repository with state 'host-services'")
 	}
 	host := strings.TrimSpace(cfg.Require("webhookHost"))
 	if !validHostname(host) {

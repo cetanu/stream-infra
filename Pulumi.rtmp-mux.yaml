@@ -17,6 +17,20 @@ config:
         "pillarRoot": "pillar",
         "state": "rtmp-manager",
         "repositoryId": 1319130100
+      },
+      {
+        "url": "https://github.com/cetanu/host-services.git",
+        "branch": "master",
+        "root": "salt",
+        "pillarRoot": "pillar",
+        "state": "host-services",
+        "states": [
+          "caddy",
+          "deployment-webhook",
+          "deployment-reconciler",
+          "ddns"
+        ],
+        "repositoryId": 0
       }
     ]
   stream-infra:firewallRules: |-
@@ -86,5 +100,19 @@ config:
         "pillarRoot": "pillar",
         "state": "socketything",
         "repositoryId": 1326662929
+      },
+      {
+        "url": "https://github.com/cetanu/host-services.git",
+        "branch": "master",
+        "root": "salt",
+        "pillarRoot": "pillar",
+        "state": "host-services",
+        "states": [
+          "caddy",
+          "deployment-webhook",
+          "deployment-reconciler",
+          "ddns"
+        ],
+        "repositoryId": 0
       }
     ]
