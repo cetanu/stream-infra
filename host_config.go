@@ -118,12 +118,6 @@ func buildHostCloudConfig(rootCfg, srvCfg *config.Config) (pulumi.StringOutput, 
 			return "", err
 		}
 
-		caddyConfig := fmt.Sprintf(
-			"%s {\n\thandle %s {\n\t\treverse_proxy 127.0.0.1:%d\n\t}\n}\n\nimport /etc/caddy/apps/*.caddy\n",
-			deployment.WebhookHost,
-			deployment.WebhookPath,
-			deployment.ListenPort,
-		)
 		ddnsRecordValues := make([]string, 0, len(deployment.DDNSRecords))
 		for _, record := range deployment.DDNSRecords {
 			ddnsRecordValues = append(ddnsRecordValues, record.Host+":"+record.Domain)
@@ -176,7 +170,6 @@ func buildHostCloudConfig(rootCfg, srvCfg *config.Config) (pulumi.StringOutput, 
 				{Path: "/run/deployment-gpg-private-key.asc", Content: gpgPrivateKey, Permissions: "0600"},
 				{Path: "/etc/salt/minion.d/deployment.conf", Content: saltConfig, Permissions: "0644"},
 				{Path: "/etc/salt/roots/top.sls", Content: string(topBytes), Permissions: "0644"},
-				{Path: "/etc/caddy/Caddyfile", Content: caddyConfig, Permissions: "0644"},
 			},
 			RunCommands: []string{
 				"set -eu",
