@@ -145,7 +145,7 @@ func loadInfrastructureConfig(cfg *config.Config, stackName string) (infrastruct
 		description:    valueOrDefault(cfg.Get("description"), "Application host managed by Pulumi"),
 		region:         valueOrDefault(cfg.Get("region"), RegionSydney),
 		plan:           valueOrDefault(cfg.Get("plan"), PlanCloudCompute1vCPU1GB),
-		osID:           intOrDefault(cfg.Get("osId"), OsUbuntu2404LTSx64),
+		osID:           intOrDefault(cfg.Get("osId"), OsUbuntu2204LTSx64),
 		label:          valueOrDefault(cfg.Get("label"), prefix+"-node"),
 		hostname:       valueOrDefault(cfg.Get("hostname"), prefix+"-1"),
 		vpcSubnet:      valueOrDefault(cfg.Get("vpcSubnet"), "10.0.0.0"),
