@@ -71,8 +71,14 @@ config:
         "notes":"stream"
       }
     ]
-  stream-infra:enableIPv6: false
+  stream-infra:enableIPv6: "false"
   stream-infra:ddnsPassword:
     secure: v1:1B4lAXRjlEyhS9tU:7rhSo1u1OwmczUscwtGpXdrTZJWtt/ANCsHpAeUU5z70cCvu8g+d5tGH2mKtozrj
   stream-infra:ddnsRecords:
     secure: v1:orboX63I1ghP/O1D:migZ3N5/ASpvlXCz4isPxdT79eQ7zt5DLZdbN1bAMvBpQi+MeKYiuaq3v3GvTxsVUa13xxbHnFsuOpYD9fzW9KWhGE2OT1g9gZTb4hCJa8z31yWk4k0p1ipDvKTJS1skMCLau5Ed2j7TfuGBD+eK/R6nyaN9V+zcimLntu9BTKivrDp9Rg3xPNlo/qjMgiM=
+  stream-infra:compartmentId:
+    secure: v1:QWjfxc7nO5m6OXtc:OfkeX9SFHTzOpe0FV+20/Ck0Z2BItgJ0RJfZ1CGOEwiboNmyT06wViBnGjeOQPcqrwJl2ElAszlTPaGBXAzGDV9SOQb6/FSxwlfdkxul9KuRTx7KAou+Gqj5kpAMoGc=
+  stream-infra:availabilityDomain: rlSo:AP-SYDNEY-1-AD-1
+  stream-infra:imageId: ocid1.image.oc1.ap-sydney-1.aaaaaaaa2buicyivzmid4mp5ptijfvpc7jefdt6emtv5ad2cchbkfjtdq7qq
+  stream-infra:sshAuthorizedKey:
+    secure: v1:rRtt5v+YnrL2Gmei:pR8RbJYm7JM2Ob0CJ9scOZUAfTNwGwlmZgcM64thEXz849/sdVckxIoQpLIKTC1NsVFBpeljNnhmRyPdZq/O5vS1ZjomcWspECG9oTyGS6au/nfolKVNTRW0C21avaicnthsriH/eri9RBz2sXPSvA==

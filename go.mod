@@ -3,7 +3,7 @@ module application-infra
 go 1.25.11
 
 require (
-	github.com/dirien/pulumi-vultr/sdk/v2 v2.27.1
+	github.com/pulumi/pulumi-oci/sdk/v4 v4.20.0
 	github.com/pulumi/pulumi/sdk/v3 v3.254.0
 	gopkg.in/yaml.v3 v3.0.1
 )

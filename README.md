@@ -2,7 +2,12 @@
 
 ## Required stack configuration
 ```sh
-pulumi config set vultr:apiKey --secret
+export OCI_CONFIG_FILE="$HOME/.oci/config"
+export OCI_CONFIG_PROFILE=DEFAULT
+pulumi config set compartmentId ocid1.compartment.oc1..example
+pulumi config set availabilityDomain 'example:SYDNEY-AD-1'
+pulumi config set imageId ocid1.image.oc1.ap-sydney-1.example # Ubuntu 22.04 x86_64 image
+pulumi config set sshAuthorizedKey "$(< ~/.ssh/id_ed25519.pub)"
 pulumi config set stateRepositories "$(jq -c . state-repositories.example.json)"
 pulumi config set webhookHost deploy.example.com
 pulumi config set webhookSecret --secret
