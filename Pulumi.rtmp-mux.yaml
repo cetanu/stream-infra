@@ -42,35 +42,7 @@ config:
       }
     ]
   stream-infra:firewallRules: |-
-    [
-      {
-        "name":"http",
-        "protocol":"tcp",
-        "ipType":"v4",
-        "subnet":"0.0.0.0",
-        "subnetSize":0,
-        "port":"80",
-        "notes":"Public HTTP"
-      },
-      {
-        "name":"https",
-        "protocol":"tcp",
-        "ipType":"v4",
-        "subnet":"0.0.0.0",
-        "subnetSize":0,
-        "port":"443",
-        "notes":"Public HTTPS"
-      },
-      {
-        "name":"rtmp",
-        "protocol":"tcp",
-        "ipType":"v4",
-        "subnet":"0.0.0.0",
-        "subnetSize":0,
-        "port":"1935",
-        "notes":"stream"
-      }
-    ]
+    [{"name":"http","protocol":"tcp","ipType":"v4","subnet":"0.0.0.0","subnetSize":0,"port":"80","notes":"Public HTTP"},{"name":"https","protocol":"tcp","ipType":"v4","subnet":"0.0.0.0","subnetSize":0,"port":"443","notes":"Public HTTPS"},{"name":"rtmp","protocol":"tcp","ipType":"v4","subnet":"0.0.0.0","subnetSize":0,"port":"1935","notes":"stream"}]
   stream-infra:enableIPv6: "false"
   stream-infra:ddnsPassword:
     secure: v1:1B4lAXRjlEyhS9tU:7rhSo1u1OwmczUscwtGpXdrTZJWtt/ANCsHpAeUU5z70cCvu8g+d5tGH2mKtozrj
@@ -82,3 +54,4 @@ config:
   stream-infra:imageId: ocid1.image.oc1.ap-sydney-1.aaaaaaaa2buicyivzmid4mp5ptijfvpc7jefdt6emtv5ad2cchbkfjtdq7qq
   stream-infra:sshAuthorizedKey:
     secure: v1:rRtt5v+YnrL2Gmei:pR8RbJYm7JM2Ob0CJ9scOZUAfTNwGwlmZgcM64thEXz849/sdVckxIoQpLIKTC1NsVFBpeljNnhmRyPdZq/O5vS1ZjomcWspECG9oTyGS6au/nfolKVNTRW0C21avaicnthsriH/eri9RBz2sXPSvA==
+  stream-infra:consoleSshAuthorizedKey: ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDUmE19TMwhnw+cNkwnUdrpyN6frQcfPT+Ls4z0bN+lmMDnIEvSMAWMGD5ybDLvwQn55+iGHWmqAUElKF5hw6uo9PXcXRRXplpBaTX+dKNGnLbC7bykkXNqrVMxy+VZLyLKNdRw2ZuoTxReLaoyBSmrlhjuZWyBzEE6xtw1b3gfzb094o2qaBpAfgQM6qZe3nkdNgHuzslAqi5cyKn2KK6gQrE9d9RADZ2hYbguk6dRfXsSHH2pG41k9P2df5VCEY2CMzL+pgAeTGOxU/qL5AVefIFrBijec+77iOfKLFmVtnJCiepAx1wz1yFlGfoa9OIY4Q+HdzoT6Q3qnYApSUZGoREjPCTcNCO5wMGKZC+7WQVa41cGn3Sgfb/OWq0QtahprikWrSmCjJhTg8LI69VxsZA7zzPh/mvV1VpAfvpSYdJPWt67BbeRvNEcjX+potbdn5k2Dqy6Ugy049mQbGM44ZA/nBuzv7iwtHAhWt3vsU4tRMxmtSXs2CoxyshaG7mmE2p8Urkjw7Pr3sb1WyZs6c73ZnjtJCPUcUYYWs/fLWcmvRt5qLP4ngI2F1vCKHABuR3T42lMJ7Fh0vtv/sz//WVsgXBEG8uPpchvFVCclxbZRo8B2t4hoW8lBGuh2oHG+MH+rlWHPyPl2smFNhsalovtvD3TOTq+d4y1Gd+rbw== oci-serial-console

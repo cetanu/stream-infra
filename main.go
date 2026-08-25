@@ -24,17 +24,17 @@ type firewallRule struct {
 }
 
 type infrastructureConfig struct {
-	resourcePrefix     string
-	description        string
-	compartmentID      string
-	availabilityDomain string
-	imageID            string
-	label              string
-	hostname           string
-	vcnCIDR            string
-	subnetCIDR         string
-	sshAuthorizedKey   string
-	firewallRules      []firewallRule
+	resourcePrefix          string
+	description             string
+	compartmentID           string
+	availabilityDomain      string
+	imageID                 string
+	label                   string
+	vcnCIDR                 string
+	subnetCIDR              string
+	sshAuthorizedKey        string
+	consoleSshAuthorizedKey string
+	firewallRules           []firewallRule
 }
 
 func main() {
@@ -144,9 +144,20 @@ func main() {
 					"user_data":           userData.ApplyT(func(data string) string { return base64.StdEncoding.EncodeToString([]byte(data)) }).(pulumi.StringOutput),
 				},
 				CreateVnicDetails: &core.InstanceCreateVnicDetailsArgs{
-					AssignPublicIp: pulumi.String("true"), HostnameLabel: pulumi.String(infra.hostname), SubnetId: subnet.ID(), NsgIds: pulumi.StringArray{nsg.ID()},
+					AssignPublicIp: pulumi.String("true"), SubnetId: subnet.ID(), NsgIds: pulumi.StringArray{nsg.ID()},
 				},
-			}, pulumi.DeleteBeforeReplace(true))
+			},
+				pulumi.DeleteBeforeReplace(true),
+				pulumi.IgnoreChanges([]string{"metadata"}),
+			)
+			if err != nil {
+				return err
+			}
+
+			consoleConnection, err := core.NewInstanceConsoleConnection(ctx, infra.resourcePrefix+"-console", &core.InstanceConsoleConnectionArgs{
+				InstanceId: server.ID(),
+				PublicKey:  pulumi.String(infra.consoleSshAuthorizedKey),
+			})
 			if err != nil {
 				return err
 			}
@@ -155,6 +166,7 @@ func main() {
 			ctx.Export(infra.resourcePrefix+"-networkSecurityGroupId", nsg.ID())
 			ctx.Export(infra.resourcePrefix+"-instanceId", server.ID())
 			ctx.Export(infra.resourcePrefix+"-instancePublicIp", server.PublicIp)
+			ctx.Export(infra.resourcePrefix+"-consoleConnection", consoleConnection.ConnectionString)
 		}
 		return nil
 	})
@@ -172,17 +184,17 @@ func loadInfrastructureConfig(cfg *config.Config, stackName string) (infrastruct
 	}
 
 	return infrastructureConfig{
-		resourcePrefix:     prefix,
-		description:        valueOrDefault(cfg.Get("description"), "Application host managed by Pulumi"),
-		compartmentID:      cfg.Require("compartmentId"),
-		availabilityDomain: cfg.Require("availabilityDomain"),
-		imageID:            cfg.Require("imageId"),
-		label:              valueOrDefault(cfg.Get("label"), prefix+"-node"),
-		hostname:           valueOrDefault(cfg.Get("hostname"), prefix+"-1"),
-		vcnCIDR:            valueOrDefault(cfg.Get("vcnCidr"), "10.0.0.0/16"),
-		subnetCIDR:         valueOrDefault(cfg.Get("subnetCidr"), "10.0.0.0/24"),
-		sshAuthorizedKey:   cfg.Require("sshAuthorizedKey"),
-		firewallRules:      rules,
+		resourcePrefix:          prefix,
+		description:             valueOrDefault(cfg.Get("description"), "Application host managed by Pulumi"),
+		compartmentID:           cfg.Require("compartmentId"),
+		availabilityDomain:      cfg.Require("availabilityDomain"),
+		imageID:                 cfg.Require("imageId"),
+		label:                   valueOrDefault(cfg.Get("label"), prefix+"-node"),
+		vcnCIDR:                 valueOrDefault(cfg.Get("vcnCidr"), "10.0.0.0/16"),
+		subnetCIDR:              valueOrDefault(cfg.Get("subnetCidr"), "10.0.0.0/24"),
+		sshAuthorizedKey:        cfg.Require("sshAuthorizedKey"),
+		consoleSshAuthorizedKey: cfg.Require("consoleSshAuthorizedKey"),
+		firewallRules:           rules,
 	}, nil
 }
 
