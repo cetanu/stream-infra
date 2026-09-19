@@ -42,7 +42,7 @@ config:
       }
     ]
   stream-infra:firewallRules: |-
-    [{"name":"http","protocol":"tcp","ipType":"v4","subnet":"0.0.0.0","subnetSize":0,"port":"80","notes":"Public HTTP"},{"name":"https","protocol":"tcp","ipType":"v4","subnet":"0.0.0.0","subnetSize":0,"port":"443","notes":"Public HTTPS"},{"name":"rtmp","protocol":"tcp","ipType":"v4","subnet":"0.0.0.0","subnetSize":0,"port":"1935","notes":"stream"}]
+    [{"name":"http","protocol":"tcp","ipType":"v4","subnet":"0.0.0.0","subnetSize":0,"port":"80","notes":"Public HTTP"},{"name":"https","protocol":"tcp","ipType":"v4","subnet":"0.0.0.0","subnetSize":0,"port":"443","notes":"Public HTTPS"},{"name":"rtmp","protocol":"tcp","ipType":"v4","subnet":"0.0.0.0","subnetSize":0,"port":"1935","notes":"stream"},{"name":"srt","protocol":"udp","ipType":"v4","subnet":"0.0.0.0","subnetSize":0,"port":"6000","notes":"SRT stream"}]
   stream-infra:enableIPv6: "false"
   stream-infra:ddnsPassword:
     secure: v1:1B4lAXRjlEyhS9tU:7rhSo1u1OwmczUscwtGpXdrTZJWtt/ANCsHpAeUU5z70cCvu8g+d5tGH2mKtozrj
