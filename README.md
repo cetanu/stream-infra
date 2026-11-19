@@ -60,7 +60,7 @@ A process lock also serializes runs. Direct execution of the runner redirects
 to systemd so manual invocations receive the same memory limits.
 
 Publish all three repositories' deployment changes before provisioning a new
-host. Existing instances ignore metadata changes in Pulumi: `pulumi up` alone
-will not replace their running deployment mechanism. This change supplies fresh
-bootstrap configuration, without an in-place Salt migration. Existing Salt cron
-jobs must be removed before activating the new runner on an existing host.
+host. Cloud-init executes on first boot, so metadata updates on a running host do
+not activate a new bootstrap. Replace the instance explicitly to apply bootstrap
+changes. Metadata stays current in Pulumi so replacements receive the latest
+configuration. There is no in-place Salt migration.

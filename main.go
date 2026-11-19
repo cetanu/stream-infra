@@ -148,7 +148,6 @@ func main() {
 				},
 			},
 				pulumi.DeleteBeforeReplace(true),
-				pulumi.IgnoreChanges([]string{"metadata"}),
 			)
 			if err != nil {
 				return err
