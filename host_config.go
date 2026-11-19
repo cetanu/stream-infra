@@ -11,7 +11,17 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+type aptMirror struct {
+	Arches []string `yaml:"arches"`
+	URI    string   `yaml:"uri"`
+}
+
+type aptConfig struct {
+	Security []aptMirror `yaml:"security"`
+}
+
 type cloudConfig struct {
+	Apt            aptConfig   `yaml:"apt"`
 	PackageUpdate  bool        `yaml:"package_update"`
 	PackageUpgrade bool        `yaml:"package_upgrade"`
 	Packages       []string    `yaml:"packages"`
@@ -105,7 +115,12 @@ func buildHostCloudConfig(rootCfg, srvCfg *config.Config) (pulumi.StringOutput, 
 			strings.Join(ddnsRecordValues, " "),
 			ddnsPassword,
 		)
+		// Use the same OCI regional archive for security updates as for primary
+		// packages; the public security mirror is unreachable from this host.
+		availabilityDomain := srvCfg.Require("availabilityDomain")
+		mirrorDomain := strings.ToLower(availabilityDomain[strings.LastIndex(availabilityDomain, ":")+1:])
 		cc := cloudConfig{
+			Apt:            aptConfig{Security: []aptMirror{{Arches: []string{"default"}, URI: "http://" + mirrorDomain + ".clouds.archive.ubuntu.com/ubuntu"}}},
 			PackageUpdate:  true,
 			PackageUpgrade: true,
 			Packages: []string{
