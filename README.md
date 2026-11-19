@@ -60,7 +60,6 @@ A process lock also serializes runs. Direct execution of the runner redirects
 to systemd so manual invocations receive the same memory limits.
 
 Publish all three repositories' deployment changes before provisioning a new
-host. Cloud-init executes on first boot, so metadata updates on a running host do
-not activate a new bootstrap. Replace the instance explicitly to apply bootstrap
-changes. Metadata stays current in Pulumi so replacements receive the latest
-configuration. There is no in-place Salt migration.
+host. OCI treats changes to bootstrap metadata as an instance replacement, so
+review the Pulumi preview before applying bootstrap changes. Replacements receive
+the latest configuration. There is no in-place Salt migration.
