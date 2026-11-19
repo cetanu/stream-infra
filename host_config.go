@@ -1,6 +1,7 @@
 package main
 
 import (
+	"embed"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -11,10 +12,11 @@ import (
 )
 
 type cloudConfig struct {
-	PackageUpdate bool        `yaml:"package_update"`
-	Packages      []string    `yaml:"packages"`
-	WriteFiles    []writeFile `yaml:"write_files"`
-	RunCommands   []string    `yaml:"runcmd"`
+	PackageUpdate  bool        `yaml:"package_update"`
+	PackageUpgrade bool        `yaml:"package_upgrade"`
+	Packages       []string    `yaml:"packages"`
+	WriteFiles     []writeFile `yaml:"write_files"`
+	RunCommands    []string    `yaml:"runcmd"`
 }
 
 type writeFile struct {
@@ -34,13 +36,13 @@ type webhookConfig struct {
 }
 
 type deploymentConfig struct {
-	StateRepositories []stateRepository
-	WebhookHost       string
-	WebhookPath       string
-	Event             string
-	Action            string
-	ListenPort        int
-	DDNSRecords       []ddnsRecord
+	Repositories []deploymentRepository
+	WebhookHost  string
+	WebhookPath  string
+	Event        string
+	Action       string
+	ListenPort   int
+	DDNSRecords  []ddnsRecord
 }
 
 type ddnsRecord struct {
@@ -48,27 +50,14 @@ type ddnsRecord struct {
 	Domain string `json:"domain"`
 }
 
-type stateRepository struct {
-	URL          string   `json:"url"`
-	Branch       string   `json:"branch"`
-	Root         string   `json:"root"`
-	PillarRoot   string   `json:"pillarRoot"`
-	State        string   `json:"state"`
-	States       []string `json:"states,omitempty"`
-	RepositoryID int64    `json:"repositoryId"`
-}
+//go:embed deploy/*
+var deploymentFiles embed.FS
 
-type saltMinionConfig struct {
-	FileClient        string                                        `yaml:"file_client"`
-	FileserverBackend []string                                      `yaml:"fileserver_backend"`
-	FileRoots         map[string][]string                           `yaml:"file_roots"`
-	GitFSProvider     string                                        `yaml:"gitfs_provider"`
-	GitFSRemotes      []map[string][]map[string]string              `yaml:"gitfs_remotes"`
-	GitPillarProvider string                                        `yaml:"git_pillar_provider"`
-	GitPillarIncludes bool                                          `yaml:"git_pillar_includes"`
-	ExtPillar         []map[string][]map[string][]map[string]string `yaml:"ext_pillar"`
-	GPGKeyDir         string                                        `yaml:"gpg_keydir"`
-	GPGMustSucceed    bool                                          `yaml:"gpg_decrypt_must_succeed"`
+type deploymentRepository struct {
+	Name         string `json:"name"`
+	URL          string `json:"url"`
+	Branch       string `json:"branch"`
+	RepositoryID int64  `json:"repositoryId"`
 }
 
 func buildHostCloudConfig(rootCfg, srvCfg *config.Config) (pulumi.StringOutput, error) {
@@ -85,24 +74,13 @@ func buildHostCloudConfig(rootCfg, srvCfg *config.Config) (pulumi.StringOutput, 
 		secret := secrets[0].(string)
 		gpgPrivateKey := secrets[1].(string)
 		ddnsPassword := secrets[2].(string)
-		repositoryIDs := make([]int64, 0, len(deployment.StateRepositories))
-		gitFSRemotes := make([]map[string][]map[string]string, 0, len(deployment.StateRepositories))
-		gitPillarRemotes := make([]map[string][]map[string]string, 0, len(deployment.StateRepositories))
-		states := make([]string, 0, len(deployment.StateRepositories))
-		for _, repository := range deployment.StateRepositories {
+		repositoryIDs := make([]int64, 0, len(deployment.Repositories))
+		for _, repository := range deployment.Repositories {
 			repositoryIDs = append(repositoryIDs, repository.RepositoryID)
-			gitFSRemotes = append(gitFSRemotes, map[string][]map[string]string{
-				repository.URL: {
-					{"base": repository.Branch},
-					{"root": repository.Root},
-				},
-			})
-			gitPillarRemotes = append(gitPillarRemotes, map[string][]map[string]string{
-				repository.Branch + " " + repository.URL: {
-					{"root": repository.PillarRoot},
-				},
-			})
-			states = append(states, repository.States...)
+		}
+		repositoriesJSON, err := json.Marshal(deployment.Repositories)
+		if err != nil {
+			return "", err
 		}
 
 		listenerJSON, err := json.Marshal(webhookConfig{
@@ -127,61 +105,50 @@ func buildHostCloudConfig(rootCfg, srvCfg *config.Config) (pulumi.StringOutput, 
 			strings.Join(ddnsRecordValues, " "),
 			ddnsPassword,
 		)
-		saltConfigBytes, err := yaml.Marshal(saltMinionConfig{
-			FileClient:        "local",
-			FileserverBackend: []string{"roots", "gitfs"},
-			FileRoots:         map[string][]string{"base": {"/etc/salt/roots"}},
-			GitFSProvider:     "gitpython",
-			GitFSRemotes:      gitFSRemotes,
-			GitPillarProvider: "gitpython",
-			GitPillarIncludes: false,
-			ExtPillar: []map[string][]map[string][]map[string]string{
-				{"git": gitPillarRemotes},
-			},
-			GPGKeyDir:      "/etc/salt/gpgkeys",
-			GPGMustSucceed: true,
-		})
-		if err != nil {
-			return "", err
-		}
-		topBytes, err := yaml.Marshal(map[string]map[string][]string{
-			"base": {"*": states},
-		})
-		if err != nil {
-			return "", err
-		}
-		saltConfig := string(saltConfigBytes)
 		cc := cloudConfig{
-			PackageUpdate: true,
+			PackageUpdate:  true,
+			PackageUpgrade: true,
 			Packages: []string{
 				"ca-certificates",
 				"curl",
 				"git",
 				"gnupg",
 				"python3",
-				"python3-git",
-				"salt-minion",
+				"python3-yaml",
+				"python3-jinja2",
 			},
 			WriteFiles: []writeFile{
-				// Shared host services owns the programs and units. Pulumi only
-				// writes their per-host configuration during bootstrap.
+				// Host services owns application programs and units; Pulumi owns
+				// the bounded reconciliation service and host configuration.
 				{Path: "/etc/deployment-webhook.json", Content: string(listenerJSON) + "\n", Permissions: "0640"},
 				{Path: "/etc/default/update-ddns", Content: ddnsEnvironment, Permissions: "0600"},
 				{Path: "/run/deployment-gpg-private-key.asc", Content: gpgPrivateKey, Permissions: "0600"},
-				{Path: "/etc/salt/minion.d/deployment.conf", Content: saltConfig, Permissions: "0644"},
-				{Path: "/etc/salt/roots/top.sls", Content: string(topBytes), Permissions: "0644"},
+				{Path: "/etc/deployment-repositories.json", Content: string(repositoriesJSON) + "\n", Permissions: "0644"},
 			},
 			RunCommands: []string{
 				"set -eu",
-				"install -d -o root -g root -m 0700 /etc/salt/gpgkeys",
-				"gpg --batch --homedir /etc/salt/gpgkeys --import /run/deployment-gpg-private-key.asc",
-				"gpg --batch --homedir /etc/salt/gpgkeys --with-colons --list-secret-keys | grep -q '^sec:'",
+				"install -d -o root -g root -m 0700 /etc/deployment-gpg",
+				"gpg --batch --homedir /etc/deployment-gpg --import /run/deployment-gpg-private-key.asc",
+				"gpg --batch --homedir /etc/deployment-gpg --with-colons --list-secret-keys | grep -q '^sec:'",
 				"rm -f /run/deployment-gpg-private-key.asc",
 				"if command -v ufw >/dev/null 2>&1; then ufw --force disable; fi",
 				"iptables -F INPUT",
-				"systemctl disable --now salt-minion.service || true",
-				"salt-call --local --retcode-passthrough state.apply",
+				"systemctl daemon-reload",
+				"systemctl start deployment-reconcile.service",
+				"systemctl enable --now deployment-reconcile.path deployment-reconcile.timer",
 			},
+		}
+		for _, asset := range []struct{ source, target, mode string }{
+			{"reconcile.py", "/usr/local/libexec/reconcile-deployments", "0755"},
+			{"deployment-reconcile.service", "/etc/systemd/system/deployment-reconcile.service", "0644"},
+			{"deployment-reconcile.path", "/etc/systemd/system/deployment-reconcile.path", "0644"},
+			{"deployment-reconcile.timer", "/etc/systemd/system/deployment-reconcile.timer", "0644"},
+		} {
+			content, err := deploymentFiles.ReadFile("deploy/" + asset.source)
+			if err != nil {
+				return "", err
+			}
+			cc.WriteFiles = append(cc.WriteFiles, writeFile{Path: asset.target, Content: string(content), Permissions: asset.mode})
 		}
 
 		contents, err := yaml.Marshal(cc)
@@ -193,47 +160,31 @@ func buildHostCloudConfig(rootCfg, srvCfg *config.Config) (pulumi.StringOutput, 
 }
 
 func loadDeploymentConfig(cfg *config.Config) (deploymentConfig, error) {
-	var repositories []stateRepository
-	if err := json.Unmarshal([]byte(cfg.Require("stateRepositories")), &repositories); err != nil {
-		return deploymentConfig{}, fmt.Errorf("invalid 'stateRepositories': %w", err)
+	var repositories []deploymentRepository
+	if err := json.Unmarshal([]byte(cfg.Require("deploymentRepositories")), &repositories); err != nil {
+		return deploymentConfig{}, fmt.Errorf("invalid 'deploymentRepositories': %w", err)
 	}
 	if len(repositories) == 0 {
-		return deploymentConfig{}, fmt.Errorf("'stateRepositories' must contain at least one repository")
+		return deploymentConfig{}, fmt.Errorf("'deploymentRepositories' must contain at least one repository")
 	}
-	seenStates := make(map[string]bool, len(repositories))
-	seenTopStates := make(map[string]bool, len(repositories))
-	seenRepositoryIDs := make(map[int64]bool, len(repositories))
-	sharedServicesConfigured := false
+	seenNames := make(map[string]bool)
+	seenRepositoryIDs := make(map[int64]bool)
 	for index := range repositories {
 		repository := &repositories[index]
 		repository.URL = strings.TrimSpace(repository.URL)
 		repository.Branch = valueOrDefault(repository.Branch, "master")
-		repository.Root = valueOrDefault(repository.Root, "salt")
-		repository.PillarRoot = valueOrDefault(repository.PillarRoot, "pillar")
-		repository.State = strings.TrimSpace(repository.State)
-		if len(repository.States) == 0 {
-			repository.States = []string{repository.State}
+		if !validResourceName(repository.Name) || !strings.HasPrefix(repository.URL, "https://") ||
+			!validGitRef(repository.Branch) || repository.RepositoryID <= 0 ||
+			seenNames[repository.Name] || seenRepositoryIDs[repository.RepositoryID] {
+			return deploymentConfig{}, fmt.Errorf("deployment repository %d is invalid or duplicated", index)
 		}
-		if repository.URL == "" || !validGitRef(repository.Branch) ||
-			strings.HasPrefix(repository.Root, "/") || strings.Contains(repository.Root, "..") || !validGitRef(repository.Root) ||
-			strings.HasPrefix(repository.PillarRoot, "/") || strings.Contains(repository.PillarRoot, "..") || !validGitRef(repository.PillarRoot) ||
-			!validGitRef(repository.State) || repository.RepositoryID <= 0 ||
-			seenStates[repository.State] || seenRepositoryIDs[repository.RepositoryID] {
-			return deploymentConfig{}, fmt.Errorf("state repository %d is invalid or duplicates a state/repository ID", index)
-		}
-		for _, state := range repository.States {
-			if !validGitRef(state) || seenTopStates[state] {
-				return deploymentConfig{}, fmt.Errorf("state repository %d contains an invalid or duplicate top-file state %q", index, state)
-			}
-			seenTopStates[state] = true
-		}
-		seenStates[repository.State] = true
+		seenNames[repository.Name] = true
 		seenRepositoryIDs[repository.RepositoryID] = true
-		sharedServicesConfigured = sharedServicesConfigured || repository.State == "host-services"
 	}
-	if !sharedServicesConfigured {
-		return deploymentConfig{}, fmt.Errorf("'stateRepositories' must include the shared host-services repository with state 'host-services'")
+	if repositories[0].Name != "host-services" {
+		return deploymentConfig{}, fmt.Errorf("'deploymentRepositories' must start with host-services")
 	}
+
 	host := strings.TrimSpace(cfg.Require("webhookHost"))
 	if !validHostname(host) {
 		return deploymentConfig{}, fmt.Errorf("'webhookHost' must be a DNS hostname")
@@ -278,13 +229,13 @@ func loadDeploymentConfig(cfg *config.Config) (deploymentConfig, error) {
 		return deploymentConfig{}, fmt.Errorf("'webhookListenPort' must be between 1024 and 65535")
 	}
 	return deploymentConfig{
-		StateRepositories: repositories,
-		WebhookHost:       host,
-		WebhookPath:       path,
-		Event:             valueOrDefault(cfg.Get("webhookEvent"), "release"),
-		Action:            valueOrDefault(cfg.Get("webhookAction"), "published"),
-		ListenPort:        port,
-		DDNSRecords:       ddnsRecords,
+		Repositories: repositories,
+		WebhookHost:  host,
+		WebhookPath:  path,
+		Event:        valueOrDefault(cfg.Get("webhookEvent"), "release"),
+		Action:       valueOrDefault(cfg.Get("webhookAction"), "published"),
+		ListenPort:   port,
+		DDNSRecords:  ddnsRecords,
 	}, nil
 }
 

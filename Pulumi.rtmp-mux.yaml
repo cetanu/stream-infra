@@ -8,37 +8,25 @@ config:
     secure: v1:8zaZroNJFbRPFy+E:0jDj/KWAeLIixpDAIpwAlp7If8HtOKfqmDIokDaSYrmoIKI=
   stream-infra:webhookSecret:
     secure: v1:DzhnRLXUwr5ATfg4:NsTwtNJ8DKrSYeL/FMA3UCIxsmFqpCOyG7uKVR3gzZcHCkzAJGVNd0l+Xcky+jButmySF7I=
-  stream-infra:stateRepositories: |-
+  stream-infra:deploymentRepositories: |-
     [
       {
+        "name": "host-services",
+        "url": "https://github.com/cetanu/host-services.git",
+        "branch": "master",
+        "repositoryId": 1334275286
+      },
+      {
+        "name": "rtmp-manager",
         "url": "https://github.com/cetanu/rtmp-manager.git",
         "branch": "master",
-        "root": "salt",
-        "pillarRoot": "pillar",
-        "state": "rtmp-manager",
         "repositoryId": 1319130100
       },
       {
+        "name": "socketything",
         "url": "https://github.com/cetanu/socketything.git",
         "branch": "master",
-        "root": "salt",
-        "pillarRoot": "pillar",
-        "state": "socketything",
         "repositoryId": 1326662929
-      },
-      {
-        "url": "https://github.com/cetanu/host-services.git",
-        "branch": "master",
-        "root": "salt",
-        "pillarRoot": "pillar",
-        "state": "host-services",
-        "states": [
-          "envoyproxy",
-          "deployment-webhook",
-          "deployment-reconciler",
-          "ddns"
-        ],
-        "repositoryId": 1334275286
       }
     ]
   stream-infra:firewallRules: |-

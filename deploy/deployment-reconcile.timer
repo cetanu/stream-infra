@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodically reconcile deployment repositories
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+Unit=deployment-reconcile.service
+
+[Install]
+WantedBy=timers.target

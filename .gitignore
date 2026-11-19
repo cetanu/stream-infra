@@ -22,3 +22,7 @@ bin/
 *.key
 *.pem
 gpg-private-key.asc
+
+# Python deployment runner tests
+__pycache__/
+*.pyc

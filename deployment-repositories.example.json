@@ -1,0 +1,5 @@
+[
+  {"name":"host-services","url":"https://github.com/cetanu/host-services.git","branch":"master","repositoryId":1334275286},
+  {"name":"rtmp-manager","url":"https://github.com/cetanu/rtmp-manager.git","branch":"master","repositoryId":1319130100},
+  {"name":"socketything","url":"https://github.com/cetanu/socketything.git","branch":"master","repositoryId":1326662929}
+]
